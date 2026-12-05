@@ -1,0 +1,13 @@
+# MANTIX - Requirements File
+# FastAPI + SQLModel + SQLite3 based maintenance management system
+
+# Core framework
+fastapi>=0.104.0
+uvicorn[standard]>=0.27.0
+
+# ORM and related
+sqlmodel>=0.0.9
+python-dotenv>=1.0.0
+
+# Transitive dependencies (included via core packages)
+# starlette, pydantic, SQLAlchemy, etc. are dependencies of the above

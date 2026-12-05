@@ -1,0 +1,32 @@
+# Python Environment
+.venv/
+venv/
+env/
+ENV/
+
+# Environment variables
+.env
+
+# Python Bytecode
+__pycache__/
+*.pyc
+*.pyo
+*$py.class
+
+# SQLite databases
+*.db
+dbs/
+
+# FastAPI / Uvicorn
+*.log
+uvicorn.pid
+
+# SQLDump files
+*.sql
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Project-specific
+mantix_core.db
