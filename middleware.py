@@ -112,9 +112,19 @@ async def tenancy_middleware(request: Request, call_next) -> Any:
             if match:
                 empresa_id = match.group(1)
 
-        # C. Tercero: Sesión de usuario (desde token JWT o sesión de usuario logged in)
-        # Por ahora, si no hay header ni path param, intentamos obtener el usuario
-        # desde el estado de la petición (sería setado por auth middleware anterior)
+        # C. Tercero: JWT token (extraer company_id del payload)
+        if not empresa_id:
+            auth_header = request.headers.get("Authorization", "")
+            if auth_header.startswith("Bearer "):
+                try:
+                    import jwt as pyjwt
+                    token = auth_header[7:]
+                    payload = pyjwt.decode(token, options={"verify_signature": False})
+                    empresa_id = payload.get("company_id")
+                except Exception:
+                    pass
+
+        # D. Cuarto: Sesión de usuario (desde request.state)
     if not empresa_id:
         # Intentar obtener usuario actual desde request.state.usuario
         usuario_actual = getattr(request.state, "usuario", None)

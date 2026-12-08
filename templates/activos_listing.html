@@ -26,7 +26,7 @@
                 <div class="flex items-center space-x-8">
                     <a href="/html/dashboard" class="text-xl font-bold text-blue-600">MANTIX</a>
                     <a href="/html/dashboard-admin" id="navBackAdmin" class="hidden text-xs text-gray-400 hover:text-blue-600 border-l border-gray-200 pl-3 ml-1">← Panel</a>
-                    <a href="/html/activos" class="text-gray-700 hover:text-blue-600 font-medium">Activos</a>
+                    <a href="/html/activos" class="text-blue-600 font-medium border-b-2 border-blue-600 h-16 flex items-center">Activos</a>
                     <a href="/html/planes-mantenimiento" class="text-gray-700 hover:text-blue-600 font-medium">Planes</a>
                     <a href="/html/fallas" class="text-gray-700 hover:text-blue-600 font-medium">Fallas</a>
                     <a href="/html/sectores" class="text-gray-700 hover:text-blue-600 font-medium">Sectores</a>
@@ -44,9 +44,55 @@
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div class="flex justify-between items-center mb-6">
             <h1 class="text-2xl font-bold text-gray-900">Activos</h1>
-            <button onclick="crearActivo()" class="bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2 rounded-lg transition">
+            <button onclick="toggleForm()" class="bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2 rounded-lg transition">
                 + Nuevo Activo
             </button>
+        </div>
+
+        <!-- Formulario crear/editar activo -->
+        <div id="createForm" class="hidden bg-white rounded-xl shadow-sm p-6 mb-8">
+            <h2 id="formTitle" class="text-lg font-semibold text-gray-900 mb-4">Crear Activo</h2>
+            <form id="activoForm" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
+                    <input type="text" id="fNombre" required placeholder="Compresor A"
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Tipo</label>
+                    <select id="fTipo" required
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                        <option value="hidraulica">Hidráulica</option>
+                        <option value="neumatica">Neumática</option>
+                        <option value="electrico">Eléctrico</option>
+                        <option value="mecanica">Mecánica</option>
+                        <option value="otra">Otra</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Sector</label>
+                    <select id="fSector"
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                        <option value="">Sin sector</option>
+                    </select>
+                </div>
+                <div id="estadoField" class="hidden">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Estado</label>
+                    <select id="fEstado"
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                        <option value="operativo">Operativo</option>
+                        <option value="mantenimiento">En mantenimiento</option>
+                        <option value="reserva">En reserva</option>
+                        <option value="dado_de_baja">Dado de baja</option>
+                    </select>
+                </div>
+                <div class="md:col-span-2 flex justify-end gap-3">
+                    <button type="button" onclick="toggleForm()" class="px-4 py-2 text-gray-600 hover:text-gray-800">Cancelar</button>
+                    <button type="submit" id="submitBtn" class="bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-2 rounded-lg transition">Crear Activo</button>
+                </div>
+            </form>
+            <div id="formError" class="hidden mt-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm"></div>
+            <div id="formSuccess" class="hidden mt-4 bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm"></div>
         </div>
 
         <div class="bg-white rounded-xl shadow-sm overflow-hidden">
@@ -61,38 +107,185 @@
                         <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Acciones</th>
                     </tr>
                 </thead>
-                <!-- TABLE_ROWS_START -->
-                <!-- TABLE_ROWS_END -->
+                <tbody id="activosTable" class="divide-y divide-gray-200">
+                    <tr><td colspan="6" class="py-8 text-center text-gray-400">Cargando...</td></tr>
+                </tbody>
             </table>
         </div>
     </main>
 
-    <script>
-        function getEmpresaId() {
-            return localStorage.getItem('company_id') || '';
-        }
+    <!-- Modal confirmar eliminación -->
+    <div id="deleteModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-white rounded-xl p-6 max-w-md w-full mx-4">
+            <h3 class="text-lg font-semibold text-gray-900 mb-2">Eliminar Activo</h3>
+            <p id="deleteMsg" class="text-gray-600 mb-6">¿Estás seguro?</p>
+            <div class="flex justify-end gap-3">
+                <button onclick="closeDeleteModal()" class="px-4 py-2 text-gray-600 hover:text-gray-800">Cancelar</button>
+                <button onclick="confirmDelete()" class="bg-red-600 hover:bg-red-700 text-white font-medium px-4 py-2 rounded-lg transition">Eliminar</button>
+            </div>
+        </div>
+    </div>
 
-        document.getElementById('empresaLabel').textContent = localStorage.getItem('empresa_nombre') || getEmpresaId();
+    <script>
+        const token = localStorage.getItem('access_token');
+        document.getElementById('empresaLabel').textContent = localStorage.getItem('empresa_nombre') || localStorage.getItem('company_id') || '';
         if (localStorage.getItem('rol') === 'admin') { document.getElementById('navUsuarios').classList.remove('hidden'); document.getElementById('navEmpresas').classList.remove('hidden'); document.getElementById('navBackAdmin').classList.remove('hidden'); }
+
+        let editingId = null;
+        let deleteId = null;
 
         function getHeaders() {
             return {
-                'X-Company-Id': getEmpresaId(),
-                'Authorization': 'Bearer ' + (localStorage.getItem('access_token') || '')
+                'Authorization': 'Bearer ' + token,
+                'Content-Type': 'application/json',
+                'X-Company-Id': localStorage.getItem('company_id') || ''
             };
         }
 
-        function verDetalleActivo(id) {
-            alert('Detalle del activo #' + id);
+        function toggleForm() {
+            const form = document.getElementById('createForm');
+            form.classList.toggle('hidden');
+            document.getElementById('formError').classList.add('hidden');
+            document.getElementById('formSuccess').classList.add('hidden');
+            if (form.classList.contains('hidden')) resetForm();
         }
 
-        function crearOT(id) {
-            alert('Crear OT para activo #' + id);
+        function resetForm() {
+            editingId = null;
+            document.getElementById('formTitle').textContent = 'Crear Activo';
+            document.getElementById('submitBtn').textContent = 'Crear Activo';
+            document.getElementById('activoForm').reset();
+            document.getElementById('estadoField').classList.add('hidden');
         }
 
-        function crearActivo() {
-            alert('Crear nuevo activo');
+        function editActivo(a) {
+            editingId = a.activo_id;
+            document.getElementById('formTitle').textContent = 'Editar Activo';
+            document.getElementById('submitBtn').textContent = 'Guardar Cambios';
+            document.getElementById('fNombre').value = a.nombre;
+            document.getElementById('fTipo').value = a.tipo;
+            document.getElementById('fSector').value = a.sector_id || '';
+            document.getElementById('fEstado').value = a.estado;
+            document.getElementById('estadoField').classList.remove('hidden');
+            document.getElementById('createForm').classList.remove('hidden');
+            document.getElementById('createForm').scrollIntoView({ behavior: 'smooth' });
         }
+
+        function askDelete(id, nombre) {
+            deleteId = id;
+            document.getElementById('deleteMsg').textContent = `¿Eliminar el activo "${nombre}"? Esta acción no se puede deshacer.`;
+            document.getElementById('deleteModal').classList.remove('hidden');
+        }
+
+        function closeDeleteModal() {
+            document.getElementById('deleteModal').classList.add('hidden');
+            deleteId = null;
+        }
+
+        async function confirmDelete() {
+            if (!deleteId) return;
+            try {
+                const resp = await fetch('/activos/' + deleteId, { method: 'DELETE', headers: getHeaders() });
+                const data = await resp.json();
+                if (!resp.ok) throw new Error(data.detail || 'Error al eliminar');
+                closeDeleteModal();
+                loadActivos();
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        async function loadSectores() {
+            try {
+                const resp = await fetch('/sectores', { headers: getHeaders() });
+                const sectores = await resp.json();
+                const select = document.getElementById('fSector');
+                sectores.forEach(s => {
+                    const opt = document.createElement('option');
+                    opt.value = s.sector_id;
+                    opt.textContent = s.nombre;
+                    select.appendChild(opt);
+                });
+            } catch (err) {
+                console.error('Error loading sectores:', err);
+            }
+        }
+
+        async function loadActivos() {
+            try {
+                const resp = await fetch('/activos', { headers: getHeaders() });
+                const activos = await resp.json();
+                const tbody = document.getElementById('activosTable');
+                if (!Array.isArray(activos) || activos.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-gray-400">No hay activos registrados</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = activos.map(a => `
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-6 py-4 font-medium text-gray-900">${a.nombre}</td>
+                        <td class="px-6 py-4">
+                            <span class="inline-flex items-center rounded-full px-2 py-1 text-xs font-medium tipo-${a.tipo || 'otra'}">${a.tipo || '-'}</span>
+                        </td>
+                        <td class="px-6 py-4">
+                            <span class="inline-flex items-center rounded-full px-2 py-1 text-xs font-medium estado-${a.estado || 'otra'}">${a.estado || '-'}</span>
+                        </td>
+                        <td class="px-6 py-4 text-sm text-gray-600">${a.empresa_id || '-'}</td>
+                        <td class="px-6 py-4 text-sm text-gray-600">${a.sector_nombre || '-'}</td>
+                        <td class="px-6 py-4 text-right">
+                            <div class="flex justify-end gap-2">
+                                <button onclick='editActivo(${JSON.stringify(a)})' title="Editar"
+                                    class="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                </button>
+                                <button onclick="askDelete(${a.activo_id}, '${a.nombre}')" title="Eliminar"
+                                    class="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (err) {
+                console.error('Error loading activos:', err);
+            }
+        }
+
+        document.getElementById('activoForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const errorBox = document.getElementById('formError');
+            const successBox = document.getElementById('formSuccess');
+            errorBox.classList.add('hidden');
+            successBox.classList.add('hidden');
+
+            const payload = {
+                nombre: document.getElementById('fNombre').value,
+                tipo: document.getElementById('fTipo').value,
+                sector_id: document.getElementById('fSector').value ? parseInt(document.getElementById('fSector').value) : null,
+                empresa_nombre: localStorage.getItem('empresa_nombre')
+            };
+            if (editingId) payload.estado = document.getElementById('fEstado').value;
+
+            try {
+                let resp;
+                if (editingId) {
+                    resp = await fetch('/activos/' + editingId, { method: 'PUT', headers: getHeaders(), body: JSON.stringify(payload) });
+                } else {
+                    resp = await fetch('/activos', { method: 'POST', headers: getHeaders(), body: JSON.stringify(payload) });
+                }
+                const data = await resp.json();
+                if (!resp.ok) throw new Error(data.detail || 'Error al guardar');
+                successBox.textContent = editingId ? `Activo "${data.nombre}" actualizado` : `Activo "${data.nombre}" creado exitosamente`;
+                successBox.classList.remove('hidden');
+                loadActivos();
+                setTimeout(() => toggleForm(), 1500);
+            } catch (err) {
+                errorBox.textContent = err.message;
+                errorBox.classList.remove('hidden');
+            }
+        });
+
+        loadSectores();
+        loadActivos();
     </script>
 </body>
 </html>

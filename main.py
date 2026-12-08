@@ -89,210 +89,30 @@ async def html_dashboard_admin(request: Request):
 # ──────────────────────────────────────────────
 @app.get("/html/activos", response_class=HTMLResponse)
 async def html_activos(request: Request, empresa_id: str = Depends(get_current_empresa)):
-    """Servir template HTML de listing de activos."""
-    engine = create_engine("sqlite:///mantix_core.db")
-    from models import Activo
-    with Session(engine) as session:
-        stmt = select(Activo)
-        activos_raw = session.exec(stmt).all()
-        activos = [
-            {
-                "activo_id": a.activo_id,
-                "nombre": a.nombre,
-                "tipo": a.tipo,
-                "empresa_id": a.empresa_id,
-                "sector_id": a.sector_id,
-                "estado": a.estado,
-            }
-            for a in activos_raw
-        ]
-    # Renderizar template manualmente
+    """Servir template HTML de listing de activos (carga datos via JS)."""
     template = templates.env.get_template("activos_listing.html")
-    rendered = template.render(
-        empresa_id=empresa_id,
-        activos=activos
-    )
-    # Extraer filas de tabla del marcador
-    import re
-    match = re.search(r'<!-- TABLE_ROWS_START -->(.*?)<!-- TABLE_ROWS_END -->', rendered, re.DOTALL)
-    if match:
-        tabla_html = match.group(1)
-    else:
-        # Fallback: generar filas manually
-        tabla_html = ""
-        for a in activos:
-            cls_tipo = {"hidraulica": "tipo-hidraulica", "neumatica": "tipo-neumatica", "electrico": "tipo-electrico", "mecanica": "tipo-mecanica"}.get(a.tipo, "tipo-otra")
-            cls_estado = {"operativo": "estado-operativo", "mantenimiento": "estado-mantenimiento", "dado_de_baja": "estado-dado_de_baja", "reserva": "estado-reserva"}.get(a.estado, "estado-otra")
-            tabla_html += f'<tr class="border-b border-gray-100 hover:bg-gray-50"><td class="py-3 px-6 font-medium text-gray-900">{a.nombre}</td><td class="py-3 px-6"><span class="inline-flex items-center rounded-full px-2 py-1 text-xs font-medium {cls_tipo}">{a.tipo}</span></td><td class="py-3 px-6"><span class="inline-flex items-center rounded-full px-2 py-1 text-xs font-medium {cls_estado}">{a.estado}</span></td><td class="py-3 px-6"><span class="text-sm text-gray-500">{a.empresa_id or "N/A"}</span></td><td class="py-3 px-6"><span class="text-sm text-gray-500">{a.sector_id or "N/A"}</span></td><td class="py-3 px-6 text-right"><div class="flex justify-end gap-2"><button onclick="verDetalleActivo({a.activo_id})" class="text-blue-600 underline text-sm hover:text-blue-800">Ver detalle</button><button onclick="crearOT({a.activo_id})" class="text-green-600 underline text-sm hover:text-green-600">Nueva OT</button></div></td></tr>'
-    
-    # Insertar filas en el template
-    rendered = rendered.replace('<!-- TABLE_ROWS_START -->', '<tbody>' + tabla_html + '</tbody>', 1)
-    rendered = rendered.replace('<!-- TABLE_ROWS_END -->', '', 1)
-    
-    return HTMLResponse(content=rendered)
+    return HTMLResponse(content=template.render(empresa_id=empresa_id))
 
 
 @app.get("/html/planes-mantenimiento", response_class=HTMLResponse)
 async def html_planes_mantenimiento(request: Request, empresa_id: str = Depends(get_current_empresa)):
-    """Servir template HTML de listing de planes de mantenimiento."""
-    engine = create_engine("sqlite:///mantix_core.db")
-    from models import PlanMantenimiento
-    with Session(engine) as session:
-        stmt = select(PlanMantenimiento)
-        planes_raw = session.exec(stmt).all()
-        planes = [
-            {
-                "plan_mantenimiento_id": p.plan_mantenimiento_id,
-                "activo_id": p.activo_id,
-                "frecuencia_tiempo": p.frecuencia_tiempo,
-                "frecuencia_uso": p.frecuencia_uso,
-                "proximo_mantenimiento": str(p.proximo_mantenimiento) if p.proximo_mantenimiento else None,
-                "ultimo_mantenimiento": str(p.ultimo_mantenimiento) if p.ultimo_mantenimiento else None,
-                "estado": p.estado,
-                "notas": p.notas,
-            }
-            for p in planes_raw
-        ]
-    # Renderizar template manualmente
+    """Servir template HTML de listing de planes (carga datos via JS)."""
     template = templates.env.get_template("planes_mantenimiento_listing.html")
-    rendered = template.render(
-        empresa_id=empresa_id,
-        planes=planes
-    )
-    # Extraer filas de tabla del marcador
-    import re
-    match = re.search(r'<!-- TABLE_ROWS_START -->(.*?)<!-- TABLE_ROWS_END -->', rendered, re.DOTALL)
-    if match:
-        tabla_html = match.group(1)
-    else:
-        # Fallback: generar filas manualmente
-        from datetime import date
-        tabla_html = ""
-        for p in planes:
-            # Determinar clase CSS para el próximo mantenimiento
-            proximoCls = 'proximo-undefined'
-            if p.proximo_mantenimiento:
-                proximo = datetime.strptime(p.proximo_mantenimiento, '%Y-%m-%d').date() if 'datetime' in str(type(datetime)) else p.proximo_mantenimiento
-                hoy = date.today()
-                # Simplified check - just use string comparison for now
-                if p.proximo_mantenimiento and p.proximo_mantenimiento < str(date.today()):
-                    proximoCls = 'proximo-proximo'
-                else:
-                    proximoCls = 'proximo-ok'
-            
-            tabla_html += f'''
-            <tr class="border-b border-gray-100 hover:bg-gray-50">
-                <td class="py-3 px-6 font-medium text-gray-900">
-                    <a href="/activos/{p.activo_id}" class="text-blue-600 hover underline">Activo {p.activo_id}</a>
-                </td>
-                <td class="py-3 px-6">{p.frecuencia_tiempo or '—'}</td>
-                <td class="py-3 px-6">{p.frecuencia_uso or '—'}</td>
-                <td class="py-3 px-6">{p.ultimo_mantenimiento or 'Nunca'}</td>
-                <td class="py-3 px-6"><span class="inline-flex items-center rounded-full px-2 py-1 text-xs font-medium {proximoCls}">{p.proximo_mantenimiento or '—'}</span></td>
-                <td class="py-3 px-6 text-right">
-                    <div class="flex justify-end gap-2">
-                        <button onclick="verDetallePlan({p.plan_mantenimiento_id})" class="text-blue-600 underline text-sm hover:text-blue-800">Ver detalle</button>
-                        <button onclick="actualizarPlan({p.plan_mantenimiento_id})" class="text-yellow-600 underline text-sm hover:text-yellow-700">Actualizar</button>
-                        <button onclick="eliminarPlan({p.plan_mantenimiento_id})" class="text-red-600 underline text-sm hover:text-red-700">Eliminar</button>
-                    </div>
-                </td>
-            </tr>'''
-    
-    # Insertar filas en el template
-    rendered = rendered.replace('<!-- TABLE_ROWS_START -->', '<tbody>' + tabla_html + '</tbody>', 1)
-    rendered = rendered.replace('<!-- TABLE_ROWS_END -->', '', 1)
-    
-    return HTMLResponse(content=rendered)
+    return HTMLResponse(content=template.render(empresa_id=empresa_id))
 
 
 @app.get("/html/fallas", response_class=HTMLResponse)
 async def html_fallas(request: Request, empresa_id: str = Depends(get_current_empresa)):
-    """Servir template HTML de listing de fallas."""
-    engine = create_engine("sqlite:///mantix_core.db")
-    from models import Fallo
-    with Session(engine) as session:
-        stmt = select(Fallo)
-        fallas_raw = session.exec(stmt).all()
-        fallas = [
-            {
-                "fallo_id": f.fallo_id,
-                "codigo": f.codigo,
-                "descripcion": f.descripcion,
-                "severity": f.severity,
-                "empresa_id": f.empresa_id,
-                "activo_id": f.activo_id,
-                "fecha_detectado": str(f.fecha_detectado) if f.fecha_detectado else None,
-            }
-            for f in fallas_raw
-        ]
-    # Renderizar template manualmente
+    """Servir template HTML de listing de fallas (carga datos via JS)."""
     template = templates.env.get_template("fallas_listing.html")
-    rendered = template.render(
-        empresa_id=empresa_id,
-        fallas=fallas
-    )
-    # Extraer filas de tabla del marcador
-    import re
-    match = re.search(r'<!-- TABLE_ROWS_START -->(.*?)<!-- TABLE_ROWS_END -->', rendered, re.DOTALL)
-    if match:
-        tabla_html = match.group(1)
-    else:
-        # Fallback: generar filas manualmente
-        tabla_html = ""
-        for f in fallas:
-            # Determinar clase CSS para la severidad
-            severityCls = 'severidad-media'
-            if f.severity == 'baja': severityCls = 'severidad-baja'
-            if f.severity == 'alta': severityCls = 'severidad-alta'
-            
-            tabla_html += f'''
-            <tr class="border-b border-gray-100 hover:bg-gray-50">
-                <td class="py-3 px-6 font-medium text-gray-90">{f.codigo}</td>
-                <td class="py-3 px-6 text-sm text-gray-600">{f.descripcion}</td>
-                <td class="py-3 px-6"><span class="inline-flex items-center rounded-full px-2 py-1 text-xs font-medium {severityCls}">{f.severity}</span></td>
-                <td class="py-3 px-6"><a href="/activos/{f.activo_id}" class="text-blue-600 hover underline text-sm">Activo {f.activo_id}</a></td>
-                <td class="py-3 px-6"><span class="text-sm text-gray-500">{f.empresa_id or 'N/A'}</span></td>
-                <td class="py-3 px-6 text-right">
-                    <div class="flex justify-end gap-2">
-                        <button onclick="verDetalleFalla({f.fallo_id})" class="text-blue-600 underline text-sm hover:text-blue-800">Ver detalle</button>
-                        <button onclick="actualizarFalla({f.fallo_id})" class="text-yellow-600 underline text-sm hover:text-yellow-700">Actualizar</button>
-                        <button onclick="eliminarFalla({f.fallo_id})" class="text-red-600 underline text-sm hover:text-red-700">Eliminar</button>
-                    </div>
-                </td>
-            </tr>'''
-
-    # Insertar filas en el template
-    rendered = rendered.replace('<!-- TABLE_ROWS_START -->', '<tbody>' + tabla_html + '</tbody>', 1)
-    rendered = rendered.replace('<!-- TABLE_ROWS_END -->', '', 1)
-
-    return HTMLResponse(content=rendered)
+    return HTMLResponse(content=template.render(empresa_id=empresa_id))
 
 
 @app.get("/html/sectores", response_class=HTMLResponse)
 async def html_sectores(request: Request, empresa_id: str = Depends(get_current_empresa)):
-    """Servir template HTML de listing de sectores."""
-    engine = create_engine("sqlite:///mantix_core.db")
-    from models import Sector
-    with Session(engine) as session:
-        stmt = select(Sector)
-        sectores_raw = session.exec(stmt).all()
-        sectores = [
-            {
-                "sector_id": s.sector_id,
-                "nombre": s.nombre,
-                "descripcion": s.descripcion,
-                "empresa_id": s.empresa_id,
-            }
-            for s in sectores_raw
-        ]
+    """Servir template HTML de listing de sectores (carga datos via JS)."""
     template = templates.env.get_template("sector_listing.html")
-    rendered = template.render(empresa_id=empresa_id, sectores=sectores)
-
-    # Insertar filas en el template
-    rendered = rendered.replace('<!-- TABLE_ROWS_START -->', '<tbody></tbody>', 1)
-    rendered = rendered.replace('<!-- TABLE_ROWS_END -->', '', 1)
-
-    return HTMLResponse(content=rendered)
+    return HTMLResponse(content=template.render(empresa_id=empresa_id))
 
 
 @app.get("/html/nueva-empresa", response_class=HTMLResponse)
@@ -634,221 +454,237 @@ async def asociar_usuario_empresa(usuario_id: int, empresa_id: str):
 
 
 @app.post("/activos")
-async def crear_activo(nombre: str, tipo: str = "otra", empresa_id: str = None, sector_id: int = None):
+async def crear_activo(request: Request):
     """Crear un nuevo activo."""
+    body = await request.json()
+    nombre = body.get("nombre")
+    tipo = body.get("tipo", "otra")
+    empresa_nombre = body.get("empresa_nombre")
+    sector_id = body.get("sector_id")
+    if not nombre:
+        raise HTTPException(status_code=400, detail="nombre es requerido")
+
     engine = create_engine("sqlite:///mantix_core.db")
     with Session(engine) as session:
-        # Verificar que el activo no existe ya (por nombre + empresa)
-        stmt = select(Activo).where(Activo.nombre == nombre, Activo.empresa_id == empresa_id)
-        existente = session.exec(stmt).first()
+        # Resolver empresa_id desde nombre
+        empresa_id = None
+        if empresa_nombre:
+            emp = session.exec(select(Empresa).where(Empresa.nombre == empresa_nombre)).first()
+            if not emp:
+                raise HTTPException(status_code=404, detail="Empresa no encontrada")
+            empresa_id = emp.empresa_id
+
+        existente = session.exec(
+            select(Activo).where(Activo.nombre == nombre, Activo.empresa_id == empresa_id)
+        ).first()
         if existente:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Activo ya existe en esta empresa",
-            )
-        activo = Activo(
-            nombre=nombre,
-            tipo=tipo,
-            empresa_id=empresa_id,
-            sector_id=sector_id,
-            estado="operativo",
-        )
+            raise HTTPException(status_code=409, detail="Activo ya existe en esta empresa")
+
+        activo = Activo(nombre=nombre, tipo=tipo, empresa_id=empresa_id, sector_id=sector_id, estado="operativo")
         session.add(activo)
         session.commit()
         session.refresh(activo)
-        return {
-            "activo_id": activo.activo_id,
-            "nombre": activo.nombre,
-            "tipo": activo.tipo,
-            "empresa_id": activo.empresa_id,
-            "estado": activo.estado,
-        }
+        return {"activo_id": activo.activo_id, "nombre": activo.nombre, "tipo": activo.tipo, "empresa_id": activo.empresa_id, "estado": activo.estado}
 
 
 @app.get("/activos")
 async def listar_activos(tipo: str = None, estado: str = None, empresa_id: str = Depends(get_current_empresa)):
-    """Listar activos por empresa, con filtros opcionales por tipo y estado."""
+    """Listar activos, con filtros opcionales por tipo y estado."""
     engine = create_engine("sqlite:///mantix_core.db")
     with Session(engine) as session:
-        stmt = select(Activo)
+        # Resolver empresa_id (nombre) → int ID
+        emp = session.exec(select(Empresa).where(Empresa.nombre == empresa_id)).first()
+        if not emp:
+            return []
+        stmt = select(Activo).where(Activo.empresa_id == emp.empresa_id)
         if tipo:
             stmt = stmt.where(Activo.tipo == tipo)
         if estado:
             stmt = stmt.where(Activo.estado == estado)
         activos = session.exec(stmt).all()
-        return [
-            {
+        result = []
+        for a in activos:
+            sector_nombre = None
+            if a.sector_id:
+                sec = session.get(Sector, a.sector_id)
+                if sec:
+                    sector_nombre = sec.nombre
+            result.append({
                 "activo_id": a.activo_id,
                 "nombre": a.nombre,
                 "tipo": a.tipo,
                 "empresa_id": a.empresa_id,
                 "sector_id": a.sector_id,
+                "sector_nombre": sector_nombre,
                 "estado": a.estado,
-            }
-            for a in activos
-        ]
+                "fecha_adquisicion": str(a.fecha_adquisicion) if a.fecha_adquisicion else None,
+            })
+        return result
 
 
 @app.put("/activos/{activo_id}")
-async def actualizar_activo(activo_id: int, nombre: str = None, tipo: str = None, estado: str = None):
+async def actualizar_activo(activo_id: int, request: Request):
     """Actualizar un activo."""
+    body = await request.json()
     engine = create_engine("sqlite:///mantix_core.db")
     with Session(engine) as session:
         activo = session.get(Activo, activo_id)
         if not activo:
-            raise error_http(status_code=status.HTTP_404_NOT_FOUND, detail="Activo no encontrado")
-        if nombre is not None:
-            activo.nombre = nombre
-        if tipo is not None:
-            activo.tipo = tipo
-        if estado is not None:
-            activo.estado = estado
+            raise HTTPException(status_code=404, detail="Activo no encontrado")
+        if "nombre" in body and body["nombre"]:
+            activo.nombre = body["nombre"]
+        if "tipo" in body and body["tipo"]:
+            activo.tipo = body["tipo"]
+        if "estado" in body and body["estado"]:
+            activo.estado = body["estado"]
+        if "sector_id" in body:
+            activo.sector_id = body["sector_id"]
         session.add(activo)
         session.commit()
         session.refresh(activo)
-        return {
-            "activo_id": activo.activo_id,
-            "nombre": activo.nombre,
-            "tipo": activo.tipo,
-            "empresa_id": activo.empresa_id,
-            "estado": activo.estado,
-        }
+        return {"activo_id": activo.activo_id, "nombre": activo.nombre, "tipo": activo.tipo, "empresa_id": activo.empresa_id, "estado": activo.estado}
 
 
 @app.delete("/activos/{activo_id}")
 async def eliminar_activo(activo_id: int):
-    """Eliminar un activo."""
+    """Eliminar un activo (verifica dependencias)."""
     engine = create_engine("sqlite:///mantix_core.db")
     with Session(engine) as session:
         activo = session.get(Activo, activo_id)
         if not activo:
-            raise error_http(status_code=status.HTTP_404_NOT_FOUND, detail="Activo no encontrado")
+            raise HTTPException(status_code=404, detail="Activo no encontrado")
+        ots = session.exec(select(OrdenTrabajo).where(OrdenTrabajo.activo_id == activo_id)).all()
+        planes = session.exec(select(PlanMantenimiento).where(PlanMantenimiento.activo_id == activo_id)).all()
+        problems = []
+        if ots:
+            problems.append(f"{len(ots)} orden(es) de trabajo")
+        if planes:
+            problems.append(f"{len(planes)} plan(es) de mantenimiento")
+        if problems:
+            raise HTTPException(status_code=409, detail=f"No se puede eliminar: tiene {', '.join(problems)} asociados")
         session.delete(activo)
         session.commit()
         return {"result": True, "activo_id": activo_id}
 
 
 @app.post("/sectores")
-async def crear_sector(nombre: str, descripcion: str = None, empresa_id: str = None):
+async def crear_sector(request: Request):
     """Crear un nuevo sector."""
+    body = await request.json()
+    nombre = body.get("nombre")
+    descripcion = body.get("descripcion")
+    empresa_nombre = body.get("empresa_nombre")
+    if not nombre:
+        raise HTTPException(status_code=400, detail="nombre es requerido")
+
     engine = create_engine("sqlite:///mantix_core.db")
     with Session(engine) as session:
-        # Verificar que el sector no existe ya (por nombre + empresa)
-        stmt = select(Sector).where(Sector.nombre == nombre, Sector.empresa_id == (empresa_id or ""))
-        existente = session.exec(stmt).first()
+        empresa_id = None
+        if empresa_nombre:
+            emp = session.exec(select(Empresa).where(Empresa.nombre == empresa_nombre)).first()
+            if not emp:
+                raise HTTPException(status_code=404, detail="Empresa no encontrada")
+            empresa_id = emp.empresa_id
+
+        existente = session.exec(
+            select(Sector).where(Sector.nombre == nombre, Sector.empresa_id == empresa_id)
+        ).first()
         if existente:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Sector ya existe en esta empresa",
-            )
-        sector = Sector(
-            nombre=nombre,
-            descripcion=descripcion,
-            empresa_id=empresa_id or "",
-            estado="activo",
-        )
+            raise HTTPException(status_code=409, detail="Sector ya existe en esta empresa")
+
+        sector = Sector(nombre=nombre, descripcion=descripcion, empresa_id=empresa_id)
         session.add(sector)
         session.commit()
         session.refresh(sector)
-        return {
-            "sector_id": sector.sector_id,
-            "nombre": sector.nombre,
-            "descripcion": sector.descripcion,
-            "empresa_id": sector.empresa_id,
-            "estado": sector.estado,
-        }
+        return {"sector_id": sector.sector_id, "nombre": sector.nombre, "descripcion": sector.descripcion, "empresa_id": sector.empresa_id}
 
 
 @app.get("/sectores")
 async def listar_sectores(empresa_id: str = Depends(get_current_empresa)):
-    """Listar sectores por empresa."""
+    """Listar sectores."""
     engine = create_engine("sqlite:///mantix_core.db")
     with Session(engine) as session:
-        stmt = select(Sector)
-        sectores = session.exec(stmt).all()
-        return [
-            {
+        emp = session.exec(select(Empresa).where(Empresa.nombre == empresa_id)).first()
+        if not emp:
+            return []
+        sectores = session.exec(select(Sector).where(Sector.empresa_id == emp.empresa_id)).all()
+        result = []
+        for s in sectores:
+            activos_count = session.exec(select(Activo).where(Activo.sector_id == s.sector_id)).all()
+            result.append({
                 "sector_id": s.sector_id,
                 "nombre": s.nombre,
                 "descripcion": s.descripcion,
                 "empresa_id": s.empresa_id,
-                "estado": s.estado,
-            }
-            for s in sectores
-        ]
+                "total_activos": len(activos_count),
+            })
+        return result
 
 
 @app.put("/sectores/{sector_id}")
-async def actualizar_sector(sector_id: int, nombre: str = None, descripcion: str = None):
+async def actualizar_sector(sector_id: int, request: Request):
     """Actualizar un sector."""
+    body = await request.json()
     engine = create_engine("sqlite:///mantix_core.db")
     with Session(engine) as session:
         sector = session.get(Sector, sector_id)
         if not sector:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Sector no encontrado",
-            )
-        if nombre is not None:
-            sector.nombre = nombre
-        if descripcion is not None:
-            sector.descripcion = descripcion
+            raise HTTPException(status_code=404, detail="Sector no encontrado")
+        if "nombre" in body and body["nombre"]:
+            sector.nombre = body["nombre"]
+        if "descripcion" in body:
+            sector.descripcion = body["descripcion"]
         session.add(sector)
         session.commit()
         session.refresh(sector)
-        return {
-            "sector_id": sector.sector_id,
-            "nombre": sector.nombre,
-            "descripcion": sector.descripcion,
-            "empresa_id": sector.empresa_id,
-            "estado": sector.estado,
-        }
+        return {"sector_id": sector.sector_id, "nombre": sector.nombre, "descripcion": sector.descripcion, "empresa_id": sector.empresa_id}
 
 
 @app.delete("/sectores/{sector_id}")
 async def eliminar_sector(sector_id: int):
-    """Eliminar un sector."""
+    """Eliminar un sector (verifica dependencias)."""
     engine = create_engine("sqlite:///mantix_core.db")
     with Session(engine) as session:
         sector = session.get(Sector, sector_id)
         if not sector:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Sector no encontrado",
-            )
+            raise HTTPException(status_code=404, detail="Sector no encontrado")
+        activos = session.exec(select(Activo).where(Activo.sector_id == sector_id)).all()
+        if activos:
+            raise HTTPException(status_code=409, detail=f"No se puede eliminar: tiene {len(activos)} activo(s) asociados")
         session.delete(sector)
         session.commit()
         return {"result": True, "sector_id": sector_id}
 
 
 @app.post("/planes-mantenimiento")
-async def crear_plane_mantenimiento(activo_id: int, frecuencia_tiempo: int = None, frecuencia_uso: int = None, notas: str = None):
+async def crear_plane_mantenimiento(request: Request):
     """Crear un nuevo plan de mantenimiento."""
+    body = await request.json()
+    activo_id = body.get("activo_id")
+    frecuencia_tiempo = body.get("frecuencia_tiempo")
+    frecuencia_uso = body.get("frecuencia_uso")
+    notas = body.get("notas")
+    if not activo_id:
+        raise HTTPException(status_code=400, detail="activo_id es requerido")
+
     engine = create_engine("sqlite:///mantix_core.db")
     with Session(engine) as session:
-        # Verificar que el activo existe
         activo = session.get(Activo, activo_id)
         if not activo:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Activo no encontrado",
-            )
-        # Calcular proximo_mantenimiento
+            raise HTTPException(status_code=404, detail="Activo no encontrado")
+
         from datetime import date
         hoy = date.today()
         proximo = None
         if frecuencia_tiempo:
             proximo = date(hoy.year + frecuencia_tiempo, hoy.month, hoy.day)
-        elif frecuencia_uso:
-            # Lógica simplificada: sumar meses aprox
-            proximo = date(hoy.year, hoy.month + 1, hoy.day)  # placeholder
 
         plan = PlanMantenimiento(
             activo_id=activo_id,
             frecuencia_tiempo=frecuencia_tiempo,
             frecuencia_uso=frecuencia_uso,
-            proximo_mantenimiento=proximo,
-            ultimo_mantenimiento=hoy if not activo.ultimo_mantenimiento else activo.ultimo_mantenimiento,
+            proximo_mantenimiento=proximo or hoy,
+            ultimo_mantenimiento=hoy,
             estado="programado",
             notas=notas,
         )
@@ -860,8 +696,8 @@ async def crear_plane_mantenimiento(activo_id: int, frecuencia_tiempo: int = Non
             "activo_id": plan.activo_id,
             "frecuencia_tiempo": plan.frecuencia_tiempo,
             "frecuencia_uso": plan.frecuencia_uso,
-            "proximo_mantenimiento": plan.proximo_mantenimiento,
-            "ultimo_mantenimiento": plan.ultimo_mantenimiento,
+            "proximo_mantenimiento": str(plan.proximo_mantenimiento),
+            "ultimo_mantenimiento": str(plan.ultimo_mantenimiento) if plan.ultimo_mantenimiento else None,
             "estado": plan.estado,
             "notas": plan.notas,
         }
@@ -869,35 +705,34 @@ async def crear_plane_mantenimiento(activo_id: int, frecuencia_tiempo: int = Non
 
 @app.get("/planes-mantenimiento")
 async def listar_planes_mantenimiento(activo_id: int = None, empresa_id: str = Depends(get_current_empresa)):
-    """Listar planes de mantenimiento, filtrados por activo o empresa."""
-    from models import Activo
-
+    """Listar planes de mantenimiento."""
     engine = create_engine("sqlite:///mantix_core.db")
     with Session(engine) as session:
-        stmt = select(PlanMantenimiento)
+        emp = session.exec(select(Empresa).where(Empresa.nombre == empresa_id)).first()
+        if not emp:
+            return []
+        # Filtrar por activos de esta empresa
+        activos_ids = [a.activo_id for a in session.exec(select(Activo).where(Activo.empresa_id == emp.empresa_id)).all()]
+        stmt = select(PlanMantenimiento).where(PlanMantenimiento.activo_id.in_(activos_ids)) if activos_ids else select(PlanMantenimiento).where(PlanMantenimiento.activo_id == None)
         if activo_id:
-            # Verificar que el activo pertenece a esta empresa
-            activo = session.get(Activo, activo_id)
-            if not activo or activo.empresa_id != empresa_id:
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail="Activo no encontrado o no pertenece a la empresa",
-                )
             stmt = stmt.where(PlanMantenimiento.activo_id == activo_id)
         planes = session.exec(stmt).all()
-        return [
-            {
+        result = []
+        for p in planes:
+            activo = session.get(Activo, p.activo_id)
+            activo_nombre = activo.nombre if activo else None
+            result.append({
                 "plan_mantenimiento_id": p.plan_mantenimiento_id,
                 "activo_id": p.activo_id,
+                "activo_nombre": activo_nombre,
                 "frecuencia_tiempo": p.frecuencia_tiempo,
                 "frecuencia_uso": p.frecuencia_uso,
-                "proximo_mantenimiento": p.proximo_mantenimiento,
-                "ultimo_mantenimiento": p.ultimo_mantenimiento,
+                "proximo_mantenimiento": str(p.proximo_mantenimiento),
+                "ultimo_mantenimiento": str(p.ultimo_mantenimiento) if p.ultimo_mantenimiento else None,
                 "estado": p.estado,
                 "notas": p.notas,
-            }
-            for p in planes
-        ]
+            })
+        return result
 
 
 @app.get("/planes-mantenimiento/proximo")
@@ -924,20 +759,22 @@ async def listar_proximo_mantenimiento(empresa_id: str = Depends(get_current_emp
 
 
 @app.put("/planes-mantenimiento/{plan_id}")
-async def actualizar_plane_mantenimiento(plan_id: int, estado: str = None, notas: str = None):
+async def actualizar_plane_mantenimiento(plan_id: int, request: Request):
     """Actualizar un plan de mantenimiento."""
+    body = await request.json()
     engine = create_engine("sqlite:///mantix_core.db")
     with Session(engine) as session:
         plan = session.get(PlanMantenimiento, plan_id)
         if not plan:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Plan de mantenimiento no encontrado",
-            )
-        if estado is not None:
-            plan.estado = estado
-        if notas is not None:
-            plan.notas = notas
+            raise HTTPException(status_code=404, detail="Plan de mantenimiento no encontrado")
+        if "estado" in body and body["estado"]:
+            plan.estado = body["estado"]
+        if "notas" in body:
+            plan.notas = body["notas"]
+        if "frecuencia_tiempo" in body:
+            plan.frecuencia_tiempo = body["frecuencia_tiempo"]
+        if "frecuencia_uso" in body:
+            plan.frecuencia_uso = body["frecuencia_uso"]
         session.add(plan)
         session.commit()
         session.refresh(plan)
@@ -946,8 +783,8 @@ async def actualizar_plane_mantenimiento(plan_id: int, estado: str = None, notas
             "activo_id": plan.activo_id,
             "frecuencia_tiempo": plan.frecuencia_tiempo,
             "frecuencia_uso": plan.frecuencia_uso,
-            "proximo_mantenimiento": plan.proximo_mantenimiento,
-            "ultimo_mantenimiento": plan.ultimo_mantenimiento,
+            "proximo_mantenimiento": str(plan.proximo_mantenimiento),
+            "ultimo_mantenimiento": str(plan.ultimo_mantenimiento) if plan.ultimo_mantenimiento else None,
             "estado": plan.estado,
             "notas": plan.notas,
         }
@@ -960,40 +797,41 @@ async def eliminar_plane_mantenimiento(plan_id: int):
     with Session(engine) as session:
         plan = session.get(PlanMantenimiento, plan_id)
         if not plan:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Plan de mantenimiento no encontrado",
-            )
+            raise HTTPException(status_code=404, detail="Plan de mantenimiento no encontrado")
+        ots = session.exec(select(OrdenTrabajo).where(OrdenTrabajo.plan_mantenimiento_id == plan_id)).all()
+        if ots:
+            raise HTTPException(status_code=409, detail=f"No se puede eliminar: tiene {len(ots)} orden(es) de trabajo asociadas")
         session.delete(plan)
         session.commit()
         return {"result": True, "plan_mantenimiento_id": plan_id}
 
 
 @app.post("/fallas")
-async def reportar_falla(codigo: str, descripcion: str, severity: str = "media", empresa_id: str = None, activo_id: int = None):
+async def reportar_falla(request: Request):
     """Reportar una nueva falla."""
+    body = await request.json()
+    codigo = body.get("codigo")
+    descripcion = body.get("descripcion")
+    severity = body.get("severity", "media")
+    empresa_nombre = body.get("empresa_nombre")
+    activo_id = body.get("activo_id")
+    if not codigo or not descripcion:
+        raise HTTPException(status_code=400, detail="codigo y descripcion son requeridos")
+
     engine = create_engine("sqlite:///mantix_core.db")
     with Session(engine) as session:
-        # Verificar que la empresa existe si se proporciona
-        if empresa_id:
-            stmt_e = select(Empresa).where(Empresa.nombre == empresa_id)
-            empresa = session.exec(stmt_e).first()
-            if not empresa:
-                raise error_http(status_code=status.HTTP_404_NOT_FOUND, detail="Empresa no encontrada")
-        # Verificar que el activo existe y pertenece a la empresa si se proporciona
+        empresa_id = None
+        if empresa_nombre:
+            emp = session.exec(select(Empresa).where(Empresa.nombre == empresa_nombre)).first()
+            if not emp:
+                raise HTTPException(status_code=404, detail="Empresa no encontrada")
+            empresa_id = emp.empresa_id
         if activo_id:
             activo = session.get(Activo, activo_id)
-            if not activo or activo.empresa_id != (empresa_id or ""):
-                raise error_http(status_code=status.HTTP_404_NOT_FOUND, detail="Activo no encontrado o no pertenece a la empresa")
-        # Crear la falla
-        fallo = Fallo(
-            codigo=codigo,
-            descripcion=descripcion,
-            severity=severity,
-            empresa_id=empresa_id or "",
-            activo_id=activo_id,
-            fecha_detectado=None,
-        )
+            if not activo or (empresa_id and activo.empresa_id != empresa_id):
+                raise HTTPException(status_code=404, detail="Activo no encontrado o no pertenece a la empresa")
+
+        fallo = Fallo(codigo=codigo, descripcion=descripcion, severity=severity, empresa_id=empresa_id or "", activo_id=activo_id)
         session.add(fallo)
         session.commit()
         session.refresh(fallo)
@@ -1004,42 +842,43 @@ async def reportar_falla(codigo: str, descripcion: str, severity: str = "media",
             "severity": fallo.severity,
             "empresa_id": fallo.empresa_id,
             "activo_id": fallo.activo_id,
-            "fecha_detectado": fallo.fecha_detectado,
+            "fecha_detectado": str(fallo.fecha_detectado) if fallo.fecha_detectado else None,
         }
 
 
 @app.get("/fallas")
 async def listar_fallas(activo_id: int = None, empresa_id: str = Depends(get_current_empresa), severity: str = None):
-    """Listar fallas, filtradas por activo y/or empresa y severity."""
-    from models import Activo
-
+    """Listar fallas."""
     engine = create_engine("sqlite:///mantix_core.db")
     with Session(engine) as session:
-        stmt = select(Fallo)
+        emp = session.exec(select(Empresa).where(Empresa.nombre == empresa_id)).first()
+        if not emp:
+            return []
+        stmt = select(Fallo).where(Fallo.empresa_id == emp.empresa_id)
         if activo_id:
-            # Verificar que el activo pertenece a esta empresa
-            activo = session.get(Activo, activo_id)
-            if not activo or activo.empresa_id != empresa_id:
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail="Activo no encontrado o no pertenece a la empresa",
-                )
             stmt = stmt.where(Fallo.activo_id == activo_id)
         if severity:
             stmt = stmt.where(Fallo.severity == severity)
         fallas = session.exec(stmt).all()
-        return [
-            {
+        result = []
+        for f in fallas:
+            activo_nombre = None
+            if f.activo_id:
+                activo = session.get(Activo, f.activo_id)
+                if activo:
+                    activo_nombre = activo.nombre
+            result.append({
                 "fallo_id": f.fallo_id,
                 "codigo": f.codigo,
                 "descripcion": f.descripcion,
                 "severity": f.severity,
                 "empresa_id": f.empresa_id,
                 "activo_id": f.activo_id,
-                "fecha_detectado": f.fecha_detectado,
-            }
-            for f in fallas
-        ]
+                "activo_nombre": activo_nombre,
+                "fecha_detectado": str(f.fecha_detectado) if f.fecha_detectado else None,
+                "fecha_creacion": str(f.fecha_creacion) if f.fecha_creacion else None,
+            })
+        return result
 
 
 @app.get("/fallas/proby-activo/{activo_id}")
@@ -1076,20 +915,20 @@ async def fallas_propor_activo(activo_id: int, empresa_id: str = Depends(get_cur
 
 
 @app.put("/fallas/{fallo_id}")
-async def actualizar_falla(fallo_id: int, severity: str = None, descripcion: str = None):
+async def actualizar_falla(fallo_id: int, request: Request):
     """Actualizar una falla."""
+    body = await request.json()
     engine = create_engine("sqlite:///mantix_core.db")
     with Session(engine) as session:
         fallo = session.get(Fallo, fallo_id)
         if not fallo:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Falla no encontrada",
-            )
-        if severity is not None:
-            fallo.severity = severity
-        if descripcion is not None:
-            fallo.descripcion = descripcion
+            raise HTTPException(status_code=404, detail="Falla no encontrada")
+        if "severity" in body and body["severity"]:
+            fallo.severity = body["severity"]
+        if "descripcion" in body and body["descripcion"]:
+            fallo.descripcion = body["descripcion"]
+        if "fecha_detectado" in body:
+            fallo.fecha_detectado = body["fecha_detectado"]
         session.add(fallo)
         session.commit()
         session.refresh(fallo)
@@ -1100,7 +939,7 @@ async def actualizar_falla(fallo_id: int, severity: str = None, descripcion: str
             "severity": fallo.severity,
             "empresa_id": fallo.empresa_id,
             "activo_id": fallo.activo_id,
-            "fecha_detectado": fallo.fecha_detectado,
+            "fecha_detectado": str(fallo.fecha_detectado) if fallo.fecha_detectado else None,
         }
 
 
@@ -1111,7 +950,7 @@ async def eliminar_falla(fallo_id: int):
     with Session(engine) as session:
         fallo = session.get(Fallo, fallo_id)
         if not fallo:
-            raise error_http(status_code=status.HTTP_404_NOT_FOUND, detail="Falla no encontrada")
+            raise HTTPException(status_code=404, detail="Falla no encontrada")
         session.delete(fallo)
         session.commit()
         return {"result": True, "fallo_id": fallo_id}
