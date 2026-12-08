@@ -60,6 +60,7 @@ async def tenancy_middleware(request: Request, call_next) -> Any:
     Middleware que se ejecuta en cada request.
 
     Flujo:
+    0. Rutas públicas (login, docs, health) pasan sin validación de empresa.
     1. Intenta extraer company_id prioritizando:
        a. Header X-Company-Id (más explícito para APIs y tests)
        b. Path parameter empresa_id en rutas como /api/v1/empresas/{empresa_id}/...
@@ -69,6 +70,26 @@ async def tenancy_middleware(request: Request, call_next) -> Any:
     4. Setea el contexto global (ContextVar)
     5. Continúa con el handler
     """
+
+    # --- Paso 0: Rutas públicas (sin tenancy) ---
+    public_paths = {
+        "/",
+        "/login",
+        "/select-company",
+        "/empresas-disponibles",
+        "/change-password",
+        "/html/dashboard-admin",
+        "/docs",
+        "/openapi.json",
+        "/redoc",
+        "/health",
+    }
+    # Prefijos que validan JWT internamente (no necesitan company_id)
+    public_prefixes = ("/empresas", "/usuarios")
+
+    path = request.url.path
+    if path in public_paths or any(path.startswith(p) for p in public_prefixes):
+        return await call_next(request)
 
     # --- Paso 1: Extraer company_id con prioridad ---
     empresa_id: Optional[str] = None
@@ -131,7 +152,7 @@ async def tenancy_middleware(request: Request, call_next) -> Any:
             # Futuro: cuando esté el usuario en request.state.usuario, descomentar y
             # filtrar por usuario_id específico.
             stmt_rel = select(empresa_usuario).where(
-                empresa_usuario.c.empresa_id == empresa.id
+                empresa_usuario.c.empresa_id == empresa.empresa_id
             )
             rel_result = core_session.exec(stmt_rel).first()
 
@@ -309,3 +330,16 @@ if __name__ == "__main__":
     print("     curl -H 'X-Company-Id: empresa_004' http://127.0.0.1:8000/health")
     print("   O con path param: curl http://127.0.0.1:8000/empresas/empresa_004/health")
     uvicorn.run(app, host="127.0.0.1", port=8000)
+def validar_acceso_empresa(empresa_id: str) -> bool:
+    """Validar que la empresa existe y está activa."""
+    from sqlmodel import create_engine, Session, select
+    from models import Empresa
+    engine = create_engine("sqlite:///mantix_core.db")
+    with Session(engine) as session:
+        stmt = select(Empresa).where(Empresa.nombre == empresa_id)
+        empresa = session.exec(stmt).first()
+        return empresa is not None
+
+def error_http(detail: str, code: int = 400) -> dict:
+    """Helper para respuestas de error estandarizadas."""
+    return {"detail": detail, "code": code}

@@ -3,6 +3,18 @@ from typing import List, Optional
 from sqlmodel import SQLModel, Field, Relationship, create_engine
 from sqlalchemy import Table, Column, ForeignKey, CheckConstraint
 from sqlalchemy.orm import validates
+from passlib.context import CryptContext
+
+# Password hashing
+pwd_context = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
+
+
+def hash_password(password: str) -> str:
+    return pwd_context.hash(password)
+
+
+def verify_password(plain: str, hashed: str) -> bool:
+    return pwd_context.verify(plain, hashed)
 
 
 class Empresa(SQLModel, table=True):
@@ -14,8 +26,8 @@ class Empresa(SQLModel, table=True):
     ubicacion_db: str = Field(default="dbs/mantix_empresa_.db", nullable=False)
     fecha_creacion: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-    # Relación N:N con Usuario (a través de tabla association empresa_usuario)
-    usuarios: List["Usuario"] = Relationship(back_populates="empresas", sa_relationship_kwargs={"secondary": "empresa_usuario"})
+    # Relación uno-a-muchos con Usuario (una empresa tiene muchos usuarios)
+    usuarios: List["Usuario"] = Relationship(back_populates="empresa")
     # Relación uno-a-muchos con Activo
     activos: List["Activo"] = Relationship(back_populates="empresa")
     # Relación uno-a-muchos con Sector
@@ -27,14 +39,16 @@ class Usuario(SQLModel, table=True):
 
     usuario_id: int = Field(default=None, primary_key=True)
     nombre: str = Field(nullable=False)
-    email: str = Field(index=True, unique=True, nullable=False)
-    rol: str = Field(default="operador", nullable=False)
+    email: str = Field(nullable=False, unique=True)
+    password_hash: str = Field(nullable=False)
+    rol: str = Field(default="operador", nullable=False)  # 'admin' | 'operador'
     fecha_creacion: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    empresa_id: Optional[int] = Field(default=None, foreign_key="empresas.empresa_id")  # NULL = admin (accede a todas)
 
-    # Relación N:N con Empresa (a través de tabla association empresa_usuario)
-    empresas: list["Empresa"] = Relationship(back_populates="usuarios", sa_relationship_kwargs={"secondary": "empresa_usuario"})
+    # Relación many-to-one con Empresa (un usuario = una empresa; admin = NULL)
+    empresa: Optional["Empresa"] = Relationship(back_populates="usuarios")
 
-    # Relaciones con OrdenTrabajo (muchos-a-uno: un usuario tiene muchas ordenes de trabajo asignadas)
+    # Relación one-to-many con OrdenTrabajo (un usuario tiene muchas OTs asignadas)
     ordenes_trabajo_asignadas: List["OrdenTrabajo"] = Relationship(back_populates="responsable")
 
 
@@ -208,3 +222,16 @@ if __name__ == "__main__":
     print("✅ Tablas creadas en mantix_core.db:")
     for t in sorted(tablas):
         print(f"   - {t}")
+# ──────────────────────────────────────────────
+# Modelo: Fallo
+# ──────────────────────────────────────────────
+class Fallo(SQLModel, table=True):
+    __tablename__ = "fallas"
+    fallo_id: int = Field(default=None, primary_key=True)
+    codigo: str = Field(index=True)
+    descripcion: str = Field(index=True)
+    severity: str = Field(default="media")  # baja, media, alta
+    empresa_id: int = Field(index=True)
+    activo_id: Optional[int] = None
+    fecha_detectado: Optional[str] = None
+    fecha_creacion: Optional[str] = None

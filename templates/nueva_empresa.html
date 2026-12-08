@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MANTIX - Nueva Empresa</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Inter', system-ui, sans-serif; }
+        .step { display: none; }
+        .step.active { display: block; }
+        .step-indicator { transition: all 0.3s ease; }
+    </style>
+</head>
+<body class="min-h-screen bg-gray-50">
+    <nav class="bg-white shadow-sm border-b border-gray-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center space-x-8">
+                    <a href="/html/dashboard" class="text-xl font-bold text-blue-600">MANTIX</a>
+                    <a href="/html/dashboard-admin" id="navBackAdmin" class="hidden text-xs text-gray-400 hover:text-blue-600 border-l border-gray-200 pl-3 ml-1">← Panel</a>
+                    <a href="/html/activos" class="text-gray-700 hover:text-blue-600 font-medium">Activos</a>
+                    <a href="/html/planes-mantenimiento" class="text-gray-700 hover:text-blue-600 font-medium">Planes</a>
+                    <a href="/html/fallas" class="text-gray-700 hover:text-blue-600 font-medium">Fallas</a>
+                    <a href="/html/sectores" class="text-gray-700 hover:text-blue-600 font-medium">Sectores</a>
+                    <a href="/html/empresas" id="navEmpresas" class="hidden text-gray-700 hover:text-blue-600 font-medium">Empresas</a>
+                    <a href="/html/usuarios" id="navUsuarios" class="hidden text-gray-700 hover:text-blue-600 font-medium">Usuarios</a>
+                </div>
+                <div class="flex items-center">
+                    <span id="empresaLabel" class="text-sm font-medium text-blue-600 mr-4"></span>
+                    <a href="/login" class="text-gray-500 hover:text-gray-700 text-sm">Salir</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <h1 class="text-2xl font-bold text-gray-900 mb-2">Nueva Empresa</h1>
+        <p class="text-gray-500 mb-8">Complete los pasos para configurar una nueva empresa</p>
+
+        <!-- Progress Steps -->
+        <div class="flex items-center justify-between mb-8">
+            <div class="flex items-center space-x-2">
+                <div id="dot1" class="step-indicator w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center text-sm font-bold">1</div>
+                <span class="text-sm text-gray-600">Datos</span>
+            </div>
+            <div class="flex-1 h-1 bg-gray-200 mx-2"><div id="bar1" class="h-1 bg-blue-600 transition-all" style="width: 0%"></div></div>
+            <div class="flex items-center space-x-2">
+                <div id="dot2" class="step-indicator w-8 h-8 rounded-full bg-gray-300 text-white flex items-center justify-center text-sm font-bold">2</div>
+                <span class="text-sm text-gray-600">Ubicación</span>
+            </div>
+            <div class="flex-1 h-1 bg-gray-200 mx-2"><div id="bar2" class="h-1 bg-blue-600 transition-all" style="width: 0%"></div></div>
+            <div class="flex items-center space-x-2">
+                <div id="dot3" class="step-indicator w-8 h-8 rounded-full bg-gray-300 text-white flex items-center justify-center text-sm font-bold">3</div>
+                <span class="text-sm text-gray-600">Configuración</span>
+            </div>
+        </div>
+
+        <!-- Step 1: Datos básicos -->
+        <div id="step1" class="step active">
+            <div class="bg-white rounded-xl shadow-sm p-6 space-y-4">
+                <h2 class="text-lg font-semibold text-gray-900">Datos de la Empresa</h2>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Nombre de la empresa</label>
+                    <input type="text" id="empresaNombre" placeholder="Mi Empresa S.A." class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Estado</label>
+                    <select id="empresaEstado" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                        <option value="activo">Activo</option>
+                        <option value="inactivo">Inactivo</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex justify-end mt-6">
+                <button onclick="nextStep(2)" class="bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-2 rounded-lg transition">Siguiente</button>
+            </div>
+        </div>
+
+        <!-- Step 2: Ubicación -->
+        <div id="step2" class="step">
+            <div class="bg-white rounded-xl shadow-sm p-6 space-y-4">
+                <h2 class="text-lg font-semibold text-gray-900">Ubicación</h2>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Ubicación de la base de datos</label>
+                    <input type="text" id="empresaUbicacion" value="dbs/mantix_empresa_.db" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none font-mono text-sm">
+                    <p class="text-xs text-gray-500 mt-1">Ruta donde se guardará la base de datos de la empresa</p>
+                </div>
+            </div>
+            <div class="flex justify-between mt-6">
+                <button onclick="prevStep(1)" class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-medium px-6 py-2 rounded-lg transition">Anterior</button>
+                <button onclick="nextStep(3)" class="bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-2 rounded-lg transition">Siguiente</button>
+            </div>
+        </div>
+
+        <!-- Step 3: Confirmación -->
+        <div id="step3" class="step">
+            <div class="bg-white rounded-xl shadow-sm p-6 space-y-4">
+                <h2 class="text-lg font-semibold text-gray-900">Confirmación</h2>
+                <div class="bg-gray-50 rounded-lg p-4 space-y-2">
+                    <div class="flex justify-between"><span class="text-gray-500">Nombre:</span><span id="confirmNombre" class="font-medium text-gray-900">--</span></div>
+                    <div class="flex justify-between"><span class="text-gray-500">Estado:</span><span id="confirmEstado" class="font-medium text-gray-900">--</span></div>
+                    <div class="flex justify-between"><span class="text-gray-500">Ubicación:</span><span id="confirmUbicacion" class="font-medium text-gray-900 font-mono text-sm">--</span></div>
+                </div>
+            </div>
+            <div class="flex justify-between mt-6">
+                <button onclick="prevStep(2)" class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-medium px-6 py-2 rounded-lg transition">Anterior</button>
+                <button onclick="crearEmpresa()" class="bg-green-600 hover:bg-green-700 text-white font-medium px-6 py-2 rounded-lg transition">Crear Empresa</button>
+            </div>
+        </div>
+
+        <!-- Success -->
+        <div id="stepSuccess" class="step">
+            <div class="bg-white rounded-xl shadow-sm p-8 text-center">
+                <div class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <svg class="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                </div>
+                <h2 class="text-xl font-bold text-gray-900 mb-2">Empresa creada</h2>
+                <p id="successMsg" class="text-gray-500 mb-6">La empresa se creó correctamente.</p>
+                <a href="/html/dashboard" class="inline-block bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-2 rounded-lg transition">Volver al Dashboard</a>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        function getEmpresaId() {
+            return localStorage.getItem('company_id') || '';
+        }
+
+        document.getElementById('empresaLabel').textContent = localStorage.getItem('empresa_nombre') || getEmpresaId();
+        if (localStorage.getItem('rol') === 'admin') { document.getElementById('navUsuarios').classList.remove('hidden'); document.getElementById('navEmpresas').classList.remove('hidden'); document.getElementById('navBackAdmin').classList.remove('hidden'); }
+
+        function getHeaders() {
+            return {
+                'X-Company-Id': getEmpresaId(),
+                'Authorization': 'Bearer ' + (localStorage.getItem('access_token') || '')
+            };
+        }
+
+        function nextStep(n) {
+            if (n === 3) {
+                document.getElementById('confirmNombre').textContent = document.getElementById('empresaNombre').value || '--';
+                document.getElementById('confirmEstado').textContent = document.getElementById('empresaEstado').value;
+                document.getElementById('confirmUbicacion').textContent = document.getElementById('empresaUbicacion').value;
+            }
+            document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+            document.getElementById('step' + n).classList.add('active');
+            updateIndicators(n);
+        }
+
+        function prevStep(n) {
+            document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+            document.getElementById('step' + n).classList.add('active');
+            updateIndicators(n);
+        }
+
+        function updateIndicators(current) {
+            for (let i = 1; i <= 3; i++) {
+                const dot = document.getElementById('dot' + i);
+                dot.className = 'step-indicator w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ' +
+                    (i <= current ? 'bg-blue-600 text-white' : 'bg-gray-300 text-white');
+            }
+            for (let i = 1; i <= 2; i++) {
+                const bar = document.getElementById('bar' + i);
+                bar.style.width = (i < current ? '100%' : '0%');
+            }
+        }
+
+        async function crearEmpresa() {
+            const nombre = document.getElementById('empresaNombre').value;
+            const estado = document.getElementById('empresaEstado').value;
+            const ubicacion = document.getElementById('empresaUbicacion').value;
+
+            if (!nombre) {
+                alert('Ingrese un nombre para la empresa');
+                return;
+            }
+
+            try {
+                const params = new URLSearchParams({ nombre, estado });
+                const resp = await fetch('/empresas?' + params.toString(), {
+                    method: 'POST',
+                    headers: getHeaders()
+                });
+
+                if (!resp.ok) {
+                    const err = await resp.json();
+                    throw new Error(err.detail || 'Error al crear empresa');
+                }
+
+                const data = await resp.json();
+                document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+                document.getElementById('stepSuccess').classList.add('active');
+                document.getElementById('successMsg').textContent = 'La empresa "' + data.nombre + '" se creó correctamente (ID: ' + data.empresa_id + ').';
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+    </script>
+</body>
+</html>

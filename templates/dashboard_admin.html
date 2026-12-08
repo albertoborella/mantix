@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MANTIX - Panel Administrador</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Inter', system-ui, sans-serif; }
+    </style>
+</head>
+<body class="min-h-screen bg-gray-50">
+    <nav class="bg-white shadow-sm border-b border-gray-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center space-x-8">
+                    <a href="/html/dashboard-admin" class="text-xl font-bold text-blue-600">MANTIX</a>
+                    <span class="text-sm font-medium text-purple-600 bg-purple-50 px-2 py-0.5 rounded">Admin</span>
+                    <a href="/html/dashboard-admin" class="text-blue-600 font-medium border-b-2 border-blue-600 h-16 flex items-center">Inicio</a>
+                    <a href="/html/empresas" class="text-gray-700 hover:text-blue-600 font-medium">Empresas</a>
+                    <a href="/html/usuarios" class="text-gray-700 hover:text-blue-600 font-medium">Usuarios</a>
+                </div>
+                <div class="flex items-center">
+                    <span class="text-sm text-gray-500 mr-4" id="userLabel"></span>
+                    <a href="/login" class="text-gray-500 hover:text-gray-700 text-sm">Salir</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <h1 class="text-2xl font-bold text-gray-900 mb-2">Panel de Administración</h1>
+        <p class="text-gray-500 mb-8">Seleccioná una empresa para trabajar o gestioná el sistema</p>
+
+        <!-- Stats globales -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="bg-white rounded-xl shadow-sm p-6">
+                <div class="flex items-center">
+                    <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mr-4">
+                        <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                    </div>
+                    <div>
+                        <div class="text-sm font-medium text-gray-500">Empresas</div>
+                        <div id="statEmpresas" class="text-3xl font-bold text-gray-900">--</div>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white rounded-xl shadow-sm p-6">
+                <div class="flex items-center">
+                    <div class="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center mr-4">
+                        <svg class="w-6 h-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                    </div>
+                    <div>
+                        <div class="text-sm font-medium text-gray-500">Usuarios</div>
+                        <div id="statUsuarios" class="text-3xl font-bold text-gray-900">--</div>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white rounded-xl shadow-sm p-6">
+                <div class="flex items-center">
+                    <div class="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mr-4">
+                        <svg class="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                    </div>
+                    <div>
+                        <div class="text-sm font-medium text-gray-500">Empresas Activas</div>
+                        <div id="statActivas" class="text-3xl font-bold text-gray-900">--</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Selector de empresa -->
+        <div class="bg-white rounded-xl shadow-sm p-6 mb-8">
+            <h2 class="text-lg font-semibold text-gray-900 mb-4">Entrar a una Empresa</h2>
+            <p class="text-sm text-gray-500 mb-4">Elegí la empresa en la que querés trabajar. Vas a ver sus activos, planes, fallas y sectores.</p>
+            <div id="empresaGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <p class="text-gray-400 col-span-full">Cargando empresas...</p>
+            </div>
+        </div>
+
+        <!-- Accesos rápidos -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <a href="/html/empresas" class="block bg-white rounded-xl shadow-sm p-6 hover:shadow-md transition border border-transparent hover:border-blue-200">
+                <div class="flex items-center mb-2">
+                    <div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center mr-3">
+                        <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                    </div>
+                    <h3 class="text-lg font-semibold text-gray-900">Gestionar Empresas</h3>
+                </div>
+                <p class="text-sm text-gray-500">Crear, editar y eliminar empresas del sistema</p>
+            </a>
+            <a href="/html/usuarios" class="block bg-white rounded-xl shadow-sm p-6 hover:shadow-md transition border border-transparent hover:border-purple-200">
+                <div class="flex items-center mb-2">
+                    <div class="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center mr-3">
+                        <svg class="w-5 h-5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                    </div>
+                    <h3 class="text-lg font-semibold text-gray-900">Gestionar Usuarios</h3>
+                </div>
+                <p class="text-sm text-gray-500">Crear, editar y eliminar usuarios del sistema</p>
+            </a>
+        </div>
+    </main>
+
+    <script>
+        const token = localStorage.getItem('access_token');
+        const rol = localStorage.getItem('rol');
+
+        if (!token || rol !== 'admin') {
+            window.location.href = '/login';
+        }
+
+        document.getElementById('userLabel').textContent = localStorage.getItem('empresa_nombre') || 'Admin';
+
+        function getHeaders() {
+            return {
+                'Authorization': 'Bearer ' + token,
+                'Content-Type': 'application/json'
+            };
+        }
+
+        async function loadStats() {
+            try {
+                const [empResp, userResp] = await Promise.all([
+                    fetch('/empresas', { headers: getHeaders() }),
+                    fetch('/usuarios', { headers: getHeaders() })
+                ]);
+                const empresas = await empResp.json();
+                const usuarios = await userResp.json();
+
+                document.getElementById('statEmpresas').textContent = empresas.length;
+                document.getElementById('statUsuarios').textContent = usuarios.length;
+                document.getElementById('statActivas').textContent = empresas.filter(e => e.estado === 'activo').length;
+            } catch (err) {
+                console.error('Error loading stats:', err);
+            }
+        }
+
+        async function loadEmpresas() {
+            try {
+                const resp = await fetch('/empresas', { headers: getHeaders() });
+                const empresas = await resp.json();
+                const grid = document.getElementById('empresaGrid');
+
+                if (!Array.isArray(empresas) || empresas.length === 0) {
+                    grid.innerHTML = '<p class="text-gray-400 col-span-full">No hay empresas creadas</p>';
+                    return;
+                }
+
+                grid.innerHTML = empresas.map(e => `
+                    <button onclick="enterEmpresa('${e.nombre}')" 
+                        class="text-left p-4 border border-gray-200 rounded-lg hover:border-blue-400 hover:bg-blue-50 transition group">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="font-medium text-gray-900">${e.nombre}</span>
+                            <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${e.estado === 'activo' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}">
+                                ${e.estado}
+                            </span>
+                        </div>
+                        <div class="text-sm text-gray-500">${e.total_usuarios} usuario(s)</div>
+                        <div class="text-sm text-blue-600 opacity-0 group-hover:opacity-100 transition mt-2">Entrar →</div>
+                    </button>
+                `).join('');
+            } catch (err) {
+                console.error('Error loading empresas:', err);
+            }
+        }
+
+        async function enterEmpresa(nombre) {
+            try {
+                const resp = await fetch('/select-company', {
+                    method: 'POST',
+                    headers: getHeaders(),
+                    body: JSON.stringify({ empresa_nombre: nombre })
+                });
+
+                if (!resp.ok) {
+                    const err = await resp.json();
+                    throw new Error(err.detail || 'Error al entrar a la empresa');
+                }
+
+                const data = await resp.json();
+                localStorage.setItem('access_token', data.access_token);
+                localStorage.setItem('company_id', data.company_id);
+                localStorage.setItem('empresa_nombre', data.empresa_nombre);
+
+                window.location.href = '/html/dashboard';
+
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        loadStats();
+        loadEmpresas();
+    </script>
+</body>
+</html>

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MANTIX - Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Inter', system-ui, sans-serif; }
+    </style>
+</head>
+<body class="min-h-screen bg-gray-50">
+    <nav class="bg-white shadow-sm border-b border-gray-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center space-x-8">
+                    <a href="/html/dashboard" class="text-xl font-bold text-blue-600">MANTIX</a>
+                    <a href="/html/dashboard-admin" id="navBackAdmin" class="hidden text-xs text-gray-400 hover:text-blue-600 border-l border-gray-200 pl-3 ml-1">← Panel</a>
+                    <a href="/html/activos" class="text-gray-700 hover:text-blue-600 font-medium">Activos</a>
+                    <a href="/html/planes-mantenimiento" class="text-gray-700 hover:text-blue-600 font-medium">Planes</a>
+                    <a href="/html/fallas" class="text-gray-700 hover:text-blue-600 font-medium">Fallas</a>
+                    <a href="/html/sectores" class="text-gray-700 hover:text-blue-600 font-medium">Sectores</a>
+                    <a href="/html/empresas" id="navEmpresas" class="hidden text-gray-700 hover:text-blue-600 font-medium">Empresas</a>
+                    <a href="/html/usuarios" id="navUsuarios" class="hidden text-gray-700 hover:text-blue-600 font-medium">Usuarios</a>
+                </div>
+                <div class="flex items-center">
+                    <span id="empresaLabel" class="text-sm font-medium text-blue-600 mr-4"></span>
+                    <a href="/login" class="text-gray-500 hover:text-gray-700 text-sm">Salir</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <h1 class="text-2xl font-bold text-gray-900 mb-6">Dashboard</h1>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <div class="bg-white rounded-xl shadow-sm p-6">
+                <div class="text-sm font-medium text-gray-500">Activos</div>
+                <div id="statActivos" class="text-3xl font-bold text-gray-900 mt-2">--</div>
+                <a href="/html/activos" class="text-blue-600 text-sm hover:underline mt-2 inline-block">Ver todos →</a>
+            </div>
+            <div class="bg-white rounded-xl shadow-sm p-6">
+                <div class="text-sm font-medium text-gray-500">Planes de Mantenimiento</div>
+                <div id="statPlanes" class="text-3xl font-bold text-gray-900 mt-2">--</div>
+                <a href="/html/planes-mantenimiento" class="text-blue-600 text-sm hover:underline mt-2 inline-block">Ver todos →</a>
+            </div>
+            <div class="bg-white rounded-xl shadow-sm p-6">
+                <div class="text-sm font-medium text-gray-500">Fallas Registradas</div>
+                <div id="statFallas" class="text-3xl font-bold text-gray-900 mt-2">--</div>
+                <a href="/html/fallas" class="text-blue-600 text-sm hover:underline mt-2 inline-block">Ver todas →</a>
+            </div>
+            <div class="bg-white rounded-xl shadow-sm p-6">
+                <div class="text-sm font-medium text-gray-500">Sectores</div>
+                <div id="statSectores" class="text-3xl font-bold text-gray-900 mt-2">--</div>
+                <a href="/html/sectores" class="text-blue-600 text-sm hover:underline mt-2 inline-block">Ver todos →</a>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <h2 class="text-lg font-semibold text-gray-900 mb-4">Accesos Rápidos</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <a href="/html/activos" class="block p-4 border border-gray-200 rounded-lg hover:border-blue-300 hover:bg-blue-50 transition">
+                    <div class="font-medium text-gray-900">Gestionar Activos</div>
+                    <div class="text-sm text-gray-500 mt-1">Crear, editar y ver activos</div>
+                </a>
+                <a href="/html/planes-mantenimiento" class="block p-4 border border-gray-200 rounded-lg hover:border-blue-300 hover:bg-blue-50 transition">
+                    <div class="font-medium text-gray-900">Planes de Mantenimiento</div>
+                    <div class="text-sm text-gray-500 mt-1">Programar mantenimientos</div>
+                </a>
+                <a href="/html/fallas" class="block p-4 border border-gray-200 rounded-lg hover:border-blue-300 hover:bg-blue-50 transition">
+                    <div class="font-medium text-gray-900">Reportar Fallas</div>
+                    <div class="text-sm text-gray-500 mt-1">Registrar y gestionar fallas</div>
+                </a>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        function getEmpresaId() {
+            return localStorage.getItem('company_id') || '';
+        }
+
+        document.getElementById('empresaLabel').textContent = localStorage.getItem('empresa_nombre') || getEmpresaId();
+        if (localStorage.getItem('rol') === 'admin') { document.getElementById('navUsuarios').classList.remove('hidden'); document.getElementById('navEmpresas').classList.remove('hidden'); document.getElementById('navBackAdmin').classList.remove('hidden'); }
+
+        function getHeaders() {
+            return {
+                'X-Company-Id': getEmpresaId(),
+                'Authorization': 'Bearer ' + (localStorage.getItem('access_token') || '')
+            };
+        }
+
+        // Cargar estadísticas
+        async function loadStats() {
+            const headers = getHeaders();
+            const endpoints = [
+                { key: 'statActivos', url: '/activos' },
+                { key: 'statPlanes', url: '/planes-mantenimiento' },
+                { key: 'statFallas', url: '/fallas' },
+                { key: 'statSectores', url: '/sectores' }
+            ];
+
+            for (const ep of endpoints) {
+                try {
+                    const resp = await fetch(ep.url, { headers });
+                    if (resp.ok) {
+                        const data = await resp.json();
+                        const count = Array.isArray(data) ? data.length : (data.length || data.total || 0);
+                        document.getElementById(ep.key).textContent = count;
+                    }
+                } catch (e) {
+                    console.error('Error loading stats for', ep.url, e);
+                }
+            }
+        }
+
+        loadStats();
+    </script>
+</body>
+</html>

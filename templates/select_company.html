@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MANTIX - Seleccionar Empresa</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Inter', system-ui, sans-serif; }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
+    <div class="w-full max-w-md">
+        <div class="bg-white rounded-2xl shadow-xl p-8">
+            <div class="text-center mb-8">
+                <h1 class="text-3xl font-bold text-gray-900">MANTIX</h1>
+                <p class="text-gray-500 mt-2">Seleccioná la empresa para trabajar</p>
+            </div>
+
+            <div id="loading" class="text-center py-8">
+                <p class="text-gray-400">Cargando empresas...</p>
+            </div>
+
+            <div id="errorBox" class="hidden bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm mb-4"></div>
+
+            <div id="empresaList" class="hidden space-y-3"></div>
+
+            <div id="noEmpresas" class="hidden text-center py-4">
+                <p class="text-gray-500">No hay empresas disponibles.</p>
+            </div>
+        </div>
+
+        <p class="text-center text-sm text-gray-400 mt-6">
+            <a href="/login" class="hover:text-gray-600">← Volver al login</a>
+        </p>
+    </div>
+
+    <script>
+        const token = localStorage.getItem('access_token');
+        if (!token) {
+            window.location.href = '/login';
+        }
+
+        async function loadEmpresas() {
+            try {
+                const resp = await fetch('/empresas-disponibles', {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+
+                if (!resp.ok) {
+                    const err = await resp.json();
+                    throw new Error(err.detail || 'Error cargando empresas');
+                }
+
+                const empresas = await resp.json();
+                document.getElementById('loading').classList.add('hidden');
+
+                if (empresas.length === 0) {
+                    document.getElementById('noEmpresas').classList.remove('hidden');
+                    return;
+                }
+
+                const list = document.getElementById('empresaList');
+                list.classList.remove('hidden');
+
+                empresas.forEach(emp => {
+                    const btn = document.createElement('button');
+                    btn.className = 'w-full text-left px-4 py-3 border border-gray-200 rounded-lg hover:border-blue-400 hover:bg-blue-50 transition flex items-center justify-between group';
+                    btn.innerHTML = `
+                        <div>
+                            <div class="font-medium text-gray-900">${emp.nombre}</div>
+                            <div class="text-sm text-gray-500">${emp.estado}</div>
+                        </div>
+                        <span class="text-blue-600 opacity-0 group-hover:opacity-100 transition">→</span>
+                    `;
+                    btn.onclick = () => selectEmpresa(emp.nombre);
+                    list.appendChild(btn);
+                });
+
+            } catch (err) {
+                document.getElementById('loading').classList.add('hidden');
+                const errorBox = document.getElementById('errorBox');
+                errorBox.textContent = err.message;
+                errorBox.classList.remove('hidden');
+            }
+        }
+
+        async function selectEmpresa(nombre) {
+            try {
+                const resp = await fetch('/select-company', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': 'Bearer ' + token,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ empresa_nombre: nombre })
+                });
+
+                if (!resp.ok) {
+                    const err = await resp.json();
+                    throw new Error(err.detail || 'Error seleccionando empresa');
+                }
+
+                const data = await resp.json();
+                localStorage.setItem('access_token', data.access_token);
+                localStorage.setItem('company_id', data.company_id);
+                localStorage.setItem('empresa_nombre', data.empresa_nombre);
+                localStorage.setItem('rol', data.rol);
+
+                window.location.href = '/html/dashboard';
+
+            } catch (err) {
+                const errorBox = document.getElementById('errorBox');
+                errorBox.textContent = err.message;
+                errorBox.classList.remove('hidden');
+            }
+        }
+
+        loadEmpresas();
+    </script>
+</body>
+</html>
