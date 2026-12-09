@@ -24,7 +24,7 @@ templates = Jinja2Templates(directory="templates")
 # levantar HTTPException directamente, para mantener la
 # consistencia en el formato de response body.
 # ──────────────────────────────────────────────, error_http
-from models import Empresa, Usuario, Activo, Sector, PlanMantenimiento, OrdenTrabajo, Fallo, empresa_usuario
+from models import Empresa, Usuario, Activo, Sector, Tipo, PlanMantenimiento, OrdenTrabajo, Fallo, empresa_usuario
 from sqlmodel import Session, select, create_engine, insert
 
 
@@ -458,7 +458,7 @@ async def crear_activo(request: Request):
     """Crear un nuevo activo."""
     body = await request.json()
     nombre = body.get("nombre")
-    tipo = body.get("tipo", "otra")
+    tipo_id = body.get("tipo_id")
     empresa_nombre = body.get("empresa_nombre")
     sector_id = body.get("sector_id")
     if not nombre:
@@ -480,30 +480,30 @@ async def crear_activo(request: Request):
         if existente:
             raise HTTPException(status_code=409, detail="Activo ya existe en esta empresa")
 
-        activo = Activo(nombre=nombre, tipo=tipo, empresa_id=empresa_id, sector_id=sector_id, estado="operativo")
+        activo = Activo(nombre=nombre, tipo_id=tipo_id, empresa_id=empresa_id, sector_id=sector_id, estado="operativo")
         session.add(activo)
         session.commit()
         session.refresh(activo)
-        return {"activo_id": activo.activo_id, "nombre": activo.nombre, "tipo": activo.tipo, "empresa_id": activo.empresa_id, "estado": activo.estado}
+        return {"activo_id": activo.activo_id, "nombre": activo.nombre, "tipo_id": activo.tipo_id, "empresa_id": activo.empresa_id, "estado": activo.estado}
 
 
 @app.get("/activos")
-async def listar_activos(tipo: str = None, estado: str = None, empresa_id: str = Depends(get_current_empresa)):
-    """Listar activos, con filtros opcionales por tipo y estado."""
+async def listar_activos(empresa_id: str = Depends(get_current_empresa)):
+    """Listar activos con información de tipo."""
     engine = create_engine("sqlite:///mantix_core.db")
     with Session(engine) as session:
         # Resolver empresa_id (nombre) → int ID
         emp = session.exec(select(Empresa).where(Empresa.nombre == empresa_id)).first()
         if not emp:
             return []
-        stmt = select(Activo).where(Activo.empresa_id == emp.empresa_id)
-        if tipo:
-            stmt = stmt.where(Activo.tipo == tipo)
-        if estado:
-            stmt = stmt.where(Activo.estado == estado)
-        activos = session.exec(stmt).all()
+        activos = session.exec(select(Activo).where(Activo.empresa_id == emp.empresa_id)).all()
         result = []
         for a in activos:
+            tipo_nombre = None
+            if a.tipo_id:
+                t = session.get(Tipo, a.tipo_id)
+                if t:
+                    tipo_nombre = t.nombre
             sector_nombre = None
             if a.sector_id:
                 sec = session.get(Sector, a.sector_id)
@@ -512,7 +512,8 @@ async def listar_activos(tipo: str = None, estado: str = None, empresa_id: str =
             result.append({
                 "activo_id": a.activo_id,
                 "nombre": a.nombre,
-                "tipo": a.tipo,
+                "tipo_id": a.tipo_id,
+                "tipo": tipo_nombre,
                 "empresa_id": a.empresa_id,
                 "sector_id": a.sector_id,
                 "sector_nombre": sector_nombre,
@@ -533,8 +534,8 @@ async def actualizar_activo(activo_id: int, request: Request):
             raise HTTPException(status_code=404, detail="Activo no encontrado")
         if "nombre" in body and body["nombre"]:
             activo.nombre = body["nombre"]
-        if "tipo" in body and body["tipo"]:
-            activo.tipo = body["tipo"]
+        if "tipo_id" in body and body["tipo_id"] is not None:
+            activo.tipo_id = body["tipo_id"]
         if "estado" in body and body["estado"]:
             activo.estado = body["estado"]
         if "sector_id" in body:
@@ -542,7 +543,12 @@ async def actualizar_activo(activo_id: int, request: Request):
         session.add(activo)
         session.commit()
         session.refresh(activo)
-        return {"activo_id": activo.activo_id, "nombre": activo.nombre, "tipo": activo.tipo, "empresa_id": activo.empresa_id, "estado": activo.estado}
+        tipo_nombre = None
+        if activo.tipo_id:
+            t = session.get(Tipo, activo.tipo_id)
+            if t:
+                tipo_nombre = t.nombre
+        return {"activo_id": activo.activo_id, "nombre": activo.nombre, "tipo_id": activo.tipo_id, "tipo": tipo_nombre, "empresa_id": activo.empresa_id, "estado": activo.estado}
 
 
 @app.delete("/activos/{activo_id}")
@@ -654,6 +660,95 @@ async def eliminar_sector(sector_id: int):
         session.delete(sector)
         session.commit()
         return {"result": True, "sector_id": sector_id}
+
+
+@app.post("/tipos")
+async def crear_tipo(request: Request):
+    """Crear un nuevo tipo."""
+    body = await request.json()
+    nombre = body.get("nombre")
+    descripcion = body.get("descripcion")
+    empresa_nombre = body.get("empresa_nombre")
+    if not nombre:
+        raise HTTPException(status_code=400, detail="nombre es requerido")
+
+    engine = create_engine("sqlite:///mantix_core.db")
+    with Session(engine) as session:
+        empresa_id = None
+        if empresa_nombre:
+            emp = session.exec(select(Empresa).where(Empresa.nombre == empresa_nombre)).first()
+            if not emp:
+                raise HTTPException(status_code=404, detail="Empresa no encontrada")
+            empresa_id = emp.empresa_id
+
+        existente = session.exec(
+            select(Tipo).where(Tipo.nombre == nombre, Tipo.empresa_id == empresa_id)
+        ).first()
+        if existente:
+            raise HTTPException(status_code=409, detail="Tipo ya existe en esta empresa")
+
+        tipo = Tipo(nombre=nombre, descripcion=descripcion, empresa_id=empresa_id)
+        session.add(tipo)
+        session.commit()
+        session.refresh(tipo)
+        return {"tipo_id": tipo.tipo_id, "nombre": tipo.nombre, "descripcion": tipo.descripcion, "empresa_id": tipo.empresa_id}
+
+
+@app.get("/tipos")
+async def listar_tipos(empresa_id: str = Depends(get_current_empresa)):
+    """Listar tipos."""
+    engine = create_engine("sqlite:///mantix_core.db")
+    with Session(engine) as session:
+        emp = session.exec(select(Empresa).where(Empresa.nombre == empresa_id)).first()
+        if not emp:
+            return []
+        tipos = session.exec(select(Tipo).where(Tipo.empresa_id == emp.empresa_id)).all()
+        result = []
+        for t in tipos:
+            activos_count = session.exec(select(Activo).where(Activo.tipo_id == t.tipo_id)).all()
+            result.append({
+                "tipo_id": t.tipo_id,
+                "nombre": t.nombre,
+                "descripcion": t.descripcion,
+                "empresa_id": t.empresa_id,
+                "total_activos": len(activos_count),
+            })
+        return result
+
+
+@app.put("/tipos/{tipo_id}")
+async def actualizar_tipo(tipo_id: int, request: Request):
+    """Actualizar un tipo."""
+    body = await request.json()
+    engine = create_engine("sqlite:///mantix_core.db")
+    with Session(engine) as session:
+        tipo = session.get(Tipo, tipo_id)
+        if not tipo:
+            raise HTTPException(status_code=404, detail="Tipo no encontrado")
+        if "nombre" in body and body["nombre"]:
+            tipo.nombre = body["nombre"]
+        if "descripcion" in body:
+            tipo.descripcion = body["descripcion"]
+        session.add(tipo)
+        session.commit()
+        session.refresh(tipo)
+        return {"tipo_id": tipo.tipo_id, "nombre": tipo.nombre, "descripcion": tipo.descripcion, "empresa_id": tipo.empresa_id}
+
+
+@app.delete("/tipos/{tipo_id}")
+async def eliminar_tipo(tipo_id: int):
+    """Eliminar un tipo (verifica dependencias)."""
+    engine = create_engine("sqlite:///mantix_core.db")
+    with Session(engine) as session:
+        tipo = session.get(Tipo, tipo_id)
+        if not tipo:
+            raise HTTPException(status_code=404, detail="Tipo no encontrado")
+        activos = session.exec(select(Activo).where(Activo.tipo_id == tipo_id)).all()
+        if activos:
+            raise HTTPException(status_code=409, detail=f"No se puede eliminar: tiene {len(activos)} activo(s) asociados")
+        session.delete(tipo)
+        session.commit()
+        return {"result": True, "tipo_id": tipo_id}
 
 
 @app.post("/planes-mantenimiento")

@@ -32,6 +32,8 @@ class Empresa(SQLModel, table=True):
     activos: List["Activo"] = Relationship(back_populates="empresa")
     # Relación uno-a-muchos con Sector
     sectores: List["Sector"] = Relationship(back_populates="empresa")
+    # Relación uno-a-muchos con Tipo
+    tipos: List["Tipo"] = Relationship(back_populates="empresa")
 
 
 class Usuario(SQLModel, table=True):
@@ -72,7 +74,9 @@ class Activo(SQLModel, table=True):
 
     activo_id: int = Field(default=None, primary_key=True)
     nombre: str = Field(nullable=False)
-    tipo: str = Field(default="otra", nullable=False)
+    tipo_id: Optional[int] = Field(
+        default=None, foreign_key="tipos.tipo_id", nullable=True
+    )
     empresa_id: int = Field(
         default=None, foreign_key="empresas.empresa_id", nullable=False
     )
@@ -83,6 +87,9 @@ class Activo(SQLModel, table=True):
 
     # Relación con Empresa
     empresa: "Empresa" = Relationship(back_populates="activos")
+
+    # Relación con Tipo (opcional)
+    tipo: "Tipo" = Relationship(back_populates="activos")
 
     # Relaciones con OrdenTrabajo (uno-a-muchos: un activo tiene muchas ordenes de trabajo)
     ordenes_trabajo: List["OrdenTrabajo"] = Relationship(back_populates="activo")
@@ -109,6 +116,23 @@ class Sector(SQLModel, table=True):
 
     # Configuración de tabla
     __tablename__ = "sectores"
+
+
+class Tipo(SQLModel, table=True):
+    tipo_id: int = Field(default=None, primary_key=True)
+    nombre: str = Field(nullable=False)
+    descripcion: Optional[str] = Field(default=None, nullable=True)
+    empresa_id: int = Field(default=None, foreign_key="empresas.empresa_id", nullable=False)
+    fecha_creacion: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+    # Relación con Empresa
+    empresa: "Empresa" = Relationship(back_populates="tipos")
+
+    # Relación opcional con Activo (un tipo puede tener muchos activos)
+    activos: list["Activo"] = Relationship(back_populates="tipo")
+
+    # Configuración de tabla
+    __tablename__ = "tipos"
 
 
 class PlanMantenimiento(SQLModel, table=True):
